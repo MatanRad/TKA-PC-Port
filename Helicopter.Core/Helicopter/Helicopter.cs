@@ -107,16 +107,16 @@ namespace Helicopter.Core
             }
 		}
 
-		public void Update(float dt, Tunnel tunnel, ScoreSystem scoreSystem)
+		public void Update(float dt, Tunnel tunnel)
 		{
 			this.rainbowTrail.Update(dt, this.position.Y - 8f);
 			this.particleEmitter.currPosition = this.position + new Vector2(-12f, 5f);
 			this.particleEmitter.Update(dt);
 
-			if (!this.IsDead() && tunnel.IsOn() && !scoreSystem.IsScoring)
-			{
-				scoreSystem.Begin();
-			}
+			//if (!this.IsDead() && tunnel.IsOn() && !scoreSystem.IsScoring)
+			//{
+			//	scoreSystem.Begin();
+			//}
 
 			if (this.dead)
 			{
@@ -125,7 +125,7 @@ namespace Helicopter.Core
 				if (this.deadTimer > this.deadTime)
 				{
 					this.Reset();
-					scoreSystem.SetZero();
+					//scoreSystem.SetZero();
 
 					if (Game1.IsMobile)
 					{

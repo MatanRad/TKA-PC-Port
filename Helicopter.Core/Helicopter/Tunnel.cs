@@ -349,7 +349,7 @@ namespace Helicopter.Core
 			return allDead;
         }
 
-		public void Update(float dt, List<Helicopter> helicopters, List<ScoreSystem> scoreSystems, int stageIndex, int catIndex)
+		public void Update(float dt, List<Helicopter> helicopters)
 		{
 			this.rainbowOffset += 1280 * 2 * dt;
 			if (this.rainbowOffset > 1280)
@@ -371,7 +371,7 @@ namespace Helicopter.Core
 			{
 				for (int i = 0; i < helicopters.Count; i++)
 				{
-					this.Collides(helicopters[i], scoreSystems[i], stageIndex, catIndex);
+					this.Collides(helicopters[i]);
 				}
 
 				if (AreAllDead(helicopters))
@@ -605,7 +605,7 @@ namespace Helicopter.Core
 			this.WColor = wColor;
 		}
 
-		private void Collides(Helicopter helicopter, ScoreSystem scoreSystem, int stageIndex, int catIndex)
+		private void Collides(Helicopter helicopter)
 		{
 			if (helicopter.IsDead())
 			{
@@ -620,7 +620,7 @@ namespace Helicopter.Core
 						helicopter.Kill();
 						Global.SetVibrationTemp(on: true);
 						//this.velocity = 0f;
-						scoreSystem.End(stageIndex, catIndex);
+						//scoreSystem.End(stageIndex, catIndex);
 						return;
 					}
 				}
@@ -635,7 +635,7 @@ namespace Helicopter.Core
 					helicopter.Kill();
 					Global.SetVibrationTemp(on: true);
 					//this.velocity = 0f;
-					scoreSystem.End(stageIndex, catIndex);
+					//scoreSystem.End(stageIndex, catIndex);
 					break;
 				}
 			}

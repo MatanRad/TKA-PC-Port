@@ -81,7 +81,9 @@ namespace Helicopter.Core
 		private ClapperManager clapperManager;
 		private LetterManager letterManager;
 		private SongManager songManager;
-		private List<ScoreSystem> scoreSystems;
+
+        // TODO: MR: scoresystems for other players?
+        private ScoreSystem scoreSystem;
 
 		private bool pastHalf = false;
 
@@ -113,40 +115,20 @@ namespace Helicopter.Core
 
 		private float dy = 300f;
 
-		private Tuple<Helicopter, ScoreSystem> furtherstHelicopter
+		private bool IsMultiplayer()
 		{
-			get
+			if (Global.playerIndex != null)
 			{
-				Helicopter h = helicopters[0];
-				ScoreSystem maxScore = this.scoreSystems[0];
-
-				for (int i = 0; i < this.helicopters.Count; i++)
+				if (helicopters.Count > 1)
 				{
-					if (this.scoreSystems[i].CurrScore > maxScore.CurrScore)
-					{
-						h = helicopters[i];
-						maxScore = this.scoreSystems[i];
-					}
+					return true;
 				}
-				return new Tuple<Helicopter, ScoreSystem>(h, maxScore);
+
+				// Weird remenants of multiplayer => count as multiplayer!
+				return helicopters[0].playerIndex != Global.playerIndex;
 			}
-		}
 
-		private ScoreSystem furthestHighScore
-		{
-			get
-			{
-                ScoreSystem maxScore = this.scoreSystems[0];
-
-                for (int i = 0; i < this.helicopters.Count; i++)
-                {
-                    if (this.scoreSystems[i].CurrScore > maxScore.scoreInfo.HighScore)
-                    {
-                        maxScore = this.scoreSystems[i];
-                    }
-                }
-                return maxScore;
-            }
+			return helicopters.Count > 1;
 		}
 
 		private Vector2[] _heartPositions = new Vector2[16]
@@ -338,15 +320,19 @@ namespace Helicopter.Core
         private void OnExit(object o, EventArgs e)
 		{
 			this.optionsMenu.SaveInfo();
-			this.scoreSystems[0].SaveInfo();
+			this.scoreSystem.SaveInfo();
             Storage.SaveAchievementInfo(); //new
         }
 
         public void saveData() //only used for mobile
         {
             this.optionsMenu.SaveInfo();
-			this.scoreSystems[0].SaveInfo();
-            Storage.SaveAchievementInfo();
+
+			if (!IsMultiplayer())
+			{
+				this.scoreSystem.SaveInfo();
+				Storage.SaveAchievementInfo();
+			}
         }
 
 		private bool HasPlayer(PlayerIndex pi)
@@ -388,7 +374,10 @@ namespace Helicopter.Core
             Rectangle startButton = new(373, 533, 534, 135);
             Rectangle pauseButtonRec = new(50, 50, 64, 64);
 
-			Achievements.CheckAchievements(scoreSystems[0].scoreInfo, scoreSystems[0].scoreInfo.highScore_);
+			if (!IsMultiplayer())
+			{
+				Achievements.CheckAchievements(scoreSystem.scoreInfo, scoreSystem.scoreInfo.highScore_);
+			}
 
             float num = (float)gameTime.ElapsedGameTime.TotalSeconds;
 			float elapsedMilliseconds;
@@ -423,7 +412,6 @@ namespace Helicopter.Core
 				for (int i = this.helicopters.Count - 1; i >= 1; i--)
 				{
 					this.helicopters.RemoveAt(i);
-					this.scoreSystems.RemoveAt(i);
 				}
 			}
 
@@ -456,7 +444,7 @@ namespace Helicopter.Core
                     {
                         Global.playerIndex = playerIndex;
                         Global.PlayCatSound();
-						this.scoreSystems[0].LoadInfo();
+						this.scoreSystem.LoadInfo();
 						this.gameState = GameState.MAIN_MENU;
 
 						if (this.helicopters[0].playerIndex == null)
@@ -473,7 +461,7 @@ namespace Helicopter.Core
                     {
                         Global.playerIndex = PlayerIndex.One;
                         Global.PlayCatSound();
-						this.scoreSystems[0].LoadInfo();
+						this.scoreSystem.LoadInfo();
                     }
                     //Global.PlayCatSound();
                     //this.scoreSystem.LoadInfo();
@@ -527,7 +515,7 @@ namespace Helicopter.Core
 				}
 				break;
 			case GameState.CAT_SELECT:
-				this.catSelectMenu.Update(num, this.currInput, ref this.gameState, this.stageSelectMenu.getCurrentLevel(), this.scoreSystems[0]);
+				this.catSelectMenu.Update(num, this.currInput, ref this.gameState, this.stageSelectMenu.getCurrentLevel(), this.scoreSystem);
 				switch (this.gameState)
 				{
 					case GameState.PLAY:
@@ -535,7 +523,14 @@ namespace Helicopter.Core
 						// TODO: differnet cat per player
 						foreach (Helicopter h in this.helicopters)
 						{
-							h.ChangeAnimation(this.catSelectMenu.getCurrentCat());
+							if (h.playerIndex == null ||  h.playerIndex == Global.playerIndex)
+							{
+								h.ChangeAnimation(this.catSelectMenu.getCurrentCat());
+							} 
+							else
+							{
+                                h.ChangeAnimation(this.catSelectMenu.getRandomCat(this.stageSelectMenu.getCurrentLevel()));
+                            }
                         }
 						Global.SetVibrationResume();
 						MediaPlayer.Resume();
@@ -562,7 +557,7 @@ namespace Helicopter.Core
 				
 				for (int i = 0; i < this.helicopters.Count; i++)
 				{
-					this.UpdateHelicopter(this.helicopters[i], num, this.scoreSystems[i]);
+					this.UpdateHelicopter(this.helicopters[i], num);
 				}
 
 				for (PlayerIndex pi = PlayerIndex.One; pi < PlayerIndex.Four; pi++)
@@ -576,8 +571,8 @@ namespace Helicopter.Core
 						if (this.currInput.IsButtonPressed(Buttons.Start, pi))
 						{
 							this.helicopters.Add(new Helicopter(pi));
-							this.scoreSystems.Add(new ScoreSystem());
-						}
+							this.helicopters[helicopters.Count - 1].ChangeAnimation(this.catSelectMenu.getRandomCat(this.stageSelectMenu.getCurrentLevel()));
+                        }
 					}
 				}
 
@@ -772,8 +767,7 @@ namespace Helicopter.Core
             }
             overlay = base.Content.Load<Texture2D>("rainbowOverlay");
 			filterSprite = base.Content.Load<Texture2D>("rainbowOverlay");
-			this.scoreSystems = new List<ScoreSystem>();
-			this.scoreSystems.Add(new ScoreSystem());
+			this.scoreSystem =  new ScoreSystem();
 			this.songManager = new SongManager(this);
             Global.setPixel(GraphicsDevice);
 		}
@@ -1162,16 +1156,33 @@ namespace Helicopter.Core
 		{
 			this.background.Update(dt);
 			this.bSpriteManager.Update(dt);
-			this.tunnel.Update(dt, this.helicopters, this.scoreSystems, this.stageSelectMenu.getCurrentLevel(), this.catSelectMenu.getCurrentCat());
+			this.tunnel.Update(dt, this.helicopters);
+
+			// Stop scoring if all are dead
+			bool allDead = true;
+			foreach (Helicopter h in helicopters)
+			{
+				if (!h.IsDead())
+				{
+					allDead = false;
+				}
+			}
+
+			if (allDead)
+			{
+				this.scoreSystem.End(this.stageSelectMenu.getCurrentLevel(), this.catSelectMenu.getCurrentCat());
+			}
+
 		}
 
-		private void UpdateHelicopter(Helicopter helicopter, float dt, ScoreSystem scoreSystem)
+		private void UpdateHelicopter(Helicopter helicopter, float dt)
 		{
 			if (!this.justStarted)
 			{
-				helicopter.HandleInput(this.currInput, this.tunnel, scoreSystem, dt);
+				helicopter.HandleInput(this.currInput, this.tunnel, this.scoreSystem, dt);
 			}
-			helicopter.Update(dt, this.tunnel, scoreSystem);
+
+			helicopter.Update(dt, this.tunnel);
 		}
 
 		private void UpdateForeground(float dt)
@@ -1200,9 +1211,9 @@ namespace Helicopter.Core
 			this.eyes.Update(dt);
 			this.hand.Update(dt);
 			this.flashManager.Update(dt);
-			this.shineManager.Update(dt, this.furtherstHelicopter.Item1.position);
-			this.fluctuationManager.Update(dt, this.furtherstHelicopter.Item1.position);
-			this.butterflyEffect.Update(dt, this.furtherstHelicopter.Item1.position);
+			this.shineManager.Update(dt, this.helicopters[0].position);
+			this.fluctuationManager.Update(dt, this.helicopters[0].position);
+			this.butterflyEffect.Update(dt, this.helicopters[0].position);
 			this.equalizer.Update(dt);
 			this.meatToMouth.Update(dt);
 			this.explosionManager.Update(dt);
@@ -1210,11 +1221,7 @@ namespace Helicopter.Core
 			this.heartsManager.Update(dt);
 			this.clapperManager.Update(dt);
 			this.letterManager.Update(dt);
-
-			foreach(ScoreSystem scoreSystem in this.scoreSystems)
-			{
-				scoreSystem.Update(dt);
-			}
+			this.scoreSystem.Update(dt);
 		}
 
 		private void UpdateStarShower()
@@ -1294,7 +1301,7 @@ namespace Helicopter.Core
 				this.stageSelectMenu.Draw(spriteBatch);
 				break;
 			case GameState.CAT_SELECT:
-				this.catSelectMenu.Draw(spriteBatch, this.stageSelectMenu.getCurrentLevel(), this.scoreSystems[0]);
+				this.catSelectMenu.Draw(spriteBatch, this.stageSelectMenu.getCurrentLevel(), this.scoreSystem);
 				break;
 			case GameState.PLAY:
 				if (Game1.IsMobile)
@@ -1327,7 +1334,7 @@ namespace Helicopter.Core
 				this.optionsMenu.Draw(spriteBatch);
 				break;
 			case GameState.LEADERBOARDS:
-				this.leaderboardsMenu.Draw(spriteBatch, this.scoreSystems[0]);
+				this.leaderboardsMenu.Draw(spriteBatch, this.scoreSystem);
 				break;
 			case GameState.CREDITS:
 				this.creditsMenu.Draw(spriteBatch);
@@ -1343,8 +1350,7 @@ namespace Helicopter.Core
 			this.DrawHelicopter();
 			this.DrawForeground();
 
-			// TODO: MR: scoresystems for other players?
-			this.scoreSystems[0].Draw(spriteBatch);
+			this.scoreSystem.Draw(spriteBatch);
 		}
 
         private void DrawBackground(GameTime gameTime)
@@ -1533,10 +1539,7 @@ namespace Helicopter.Core
 				case 12:
 					this.ResetShootingStars();
 					this.tunnel.Set(TunnelEffect.BW);
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnBass();
 					this.TurnOnLasers();
 					break;
 				case 13:
@@ -1546,10 +1549,7 @@ namespace Helicopter.Core
 				case 14:
 					this.tunnel.Set(TunnelEffect.Normal);
 					this.tunnel.SetColor(Color.White, Color.Black, Color.White);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+                    this.scoreSystem.TurnOffBass();
                     this.fireworks.TurnOff();
 					break;
 				case 16:
@@ -1566,10 +1566,7 @@ namespace Helicopter.Core
 					this.heart.TurnOn();
 					this.tunnel.Set(TunnelEffect.Rainbow);
 					Global.SetVibrationEndless(on: true);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOnBass();
-                    }
+                    this.scoreSystem.TurnOnBass();
                     this.background.SetAcceleration(0f);
 					this.fireworks.TurnOn();
 					this.DoStarStars(new Vector2(490f, 0f), new Vector2(0f, 400f));
@@ -1580,20 +1577,14 @@ namespace Helicopter.Core
 					this.tunnel.Set(TunnelEffect.Normal);
 					this.tunnel.SetColor(Color.White, Color.Black, Color.White);
 					Global.SetVibrationEndless(on: false);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+                    this.scoreSystem.TurnOffBass();
                     this.fireworks.TurnOff();
 					break;
 				case 22:
 					this.heart.TurnOn();
 					this.tunnel.Set(TunnelEffect.Rainbow);
 					Global.SetVibrationEndless(on: true);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOnBass();
-                    }
+                    this.scoreSystem.TurnOnBass();
                     this.DoHeartStars(new Vector2(490f, 0f), new Vector2(0f, 400f));
 					this.DoPunctuatedLights();
 					break;
@@ -1614,10 +1605,7 @@ namespace Helicopter.Core
 				case 27:
 					this.tunnel.Set(TunnelEffect.Normal);
 					this.tunnel.SetColor(Color.White, Color.Black, Color.White);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+                    this.scoreSystem.TurnOffBass();
                     this.background.SetVelocity(200f);
 					this.bSpriteManager.SetBRainbow();
 					this.bSpriteManager.SetBigRainbow();
@@ -1663,10 +1651,7 @@ namespace Helicopter.Core
 					this.fireworks.TurnOn();
 					this.tunnel.Set(TunnelEffect.Rainbow);
 					Global.SetVibrationEndless(on: true);
-                    foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOnBass();
-                    }
+                    this.scoreSystem.TurnOnBass();
                     this.DoPunctuatedLights();
 					this.TurnOnLasers();
 					break;
@@ -1704,11 +1689,8 @@ namespace Helicopter.Core
 					break;
 				case 2:
 					this.tunnel.Set(TunnelEffect.RainbowPunctuated);
-                        foreach (ScoreSystem s in this.scoreSystems)
-                        {
-                            s.TurnOnBass();
-                        }
-                        break;
+                    this.scoreSystem.TurnOnBass();
+                    break;
 				case 3:
 					this.hand.TurnOn(directedDownward_: false);
 					break;
@@ -1721,11 +1703,8 @@ namespace Helicopter.Core
 				case 6:
 					this.tunnel.Set(TunnelEffect.Normal);
 					this.tunnel.SetColor(Color.White, Color.Red, Color.Blue);
-                        foreach (ScoreSystem s in this.scoreSystems)
-                        {
-                            s.TurnOffBass();
-                        }
-                        this.butterflyEffect.TurnOn1();
+                    this.scoreSystem.TurnOffBass();
+                    this.butterflyEffect.TurnOn1();
 					break;
 				case 7:
 					this.butterflyEffect.TurnOn1();
@@ -1780,11 +1759,8 @@ namespace Helicopter.Core
 					break;
 				case 24:
 					this.hand.TurnOn(directedDownward_: false);
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnMovement();
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnMovement();
+					this.scoreSystem.TurnOnBass();
 					this.tunnel.Set(TunnelEffect.BWQuad);
 					this.heart.Reset(0, _alternating: true);
 					this.heart.TurnOn();
@@ -1818,10 +1794,7 @@ namespace Helicopter.Core
 					break;
 				case 32:
 					this.tunnel.Set(TunnelEffect.RainbowPunctuated);
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOffMovement();
-					}
+					this.scoreSystem.TurnOffMovement();
 					this.hand.TurnOn(directedDownward_: false);
 					break;
 				case 33:
@@ -1832,25 +1805,16 @@ namespace Helicopter.Core
 					break;
 				case 35:
 					this.tunnel.Set(TunnelEffect.Normal);
-					foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+					this.scoreSystem.TurnOffBass();
 					break;
 				case 36:
 					this.tunnel.Set(TunnelEffect.BW);
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnBass();
 					break;
 				case 37:
 					this.hand.TurnOn(directedDownward_: false);
 					this.tunnel.Set(TunnelEffect.Normal);
-					foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+					this.scoreSystem.TurnOffBass();
 					this.butterflyEffect.TurnOn1();
 					break;
 				case 38:
@@ -1882,11 +1846,8 @@ namespace Helicopter.Core
 					this.flashManager.Reset();
 					break;
 				case 45:
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnMovement();
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnMovement();
+					this.scoreSystem.TurnOnBass();
 					this.tunnel.Set(TunnelEffect.BWQuad);
 					this.heart.Reset(0, _alternating: true);
 					this.heart.TurnOn();
@@ -2002,10 +1963,7 @@ namespace Helicopter.Core
 				case 20:
 					this.fluctuationManager.TurnOff();
 					this.tunnel.Set(TunnelEffect.BW);
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnBass();
 					this.TurnOnLasers();
 					break;
 				case 21:
@@ -2059,10 +2017,7 @@ namespace Helicopter.Core
 				case 37:
 					this.tunnel.Set(TunnelEffect.Normal);
 					this.tunnel.SetColor(Color.White, Color.Black, Color.White);
-					foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+                    this.scoreSystem.TurnOffBass();
 					this.TurnOffLasers();
 					break;
 				case 38:
@@ -2075,10 +2030,7 @@ namespace Helicopter.Core
 					this.ContinuePianoLights();
 					break;
 				case 41:
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnBass();
 					break;
 				case 42:
 					this.ContinuePianoLights();
@@ -2114,10 +2066,7 @@ namespace Helicopter.Core
 					this.flashManager.DoFlash();
 					break;
 				case 53:
-					foreach (ScoreSystem s in this.scoreSystems)
-                    {
-                        s.TurnOffBass();
-                    }
+					this.scoreSystem.TurnOffBass();
 					break;
 				case 54:
 					this.ResetLights();
@@ -2209,10 +2158,7 @@ namespace Helicopter.Core
 					this.tunnel.Set(TunnelEffect.BW);
 					this.TurnOnLasers();
 					this.DoFinaleLights();
-					foreach (ScoreSystem s in this.scoreSystems)
-					{
-						s.TurnOnBass();
-					}
+					this.scoreSystem.TurnOnBass();
 					this.shineManager.TurnOn3();
 					break;
 				case 83:
@@ -2824,9 +2770,9 @@ namespace Helicopter.Core
         #region Reset Methods
         private void ResetGame(bool meat)
 		{
+			this.scoreSystem.Reset();
 			for (int i = 0; i < this.helicopters.Count; i++)
 			{
-				this.scoreSystems[i].Reset();
 				this.helicopters[i].Reset();
 			}
 			this.ResetChoreography(1, alternating: false, meat);
@@ -2843,11 +2789,8 @@ namespace Helicopter.Core
 			this.fireworks.TurnOff();
 			this.tunnel.Set(TunnelEffect.Normal);
 			this.tunnel.SetColor(Color.White, Color.Black, Color.White);
-			foreach (ScoreSystem s in this.scoreSystems)
-            {
-                s.TurnOffBass();
-				s.TurnOffMovement();
-            }
+			this.scoreSystem.TurnOffBass();
+			this.scoreSystem.TurnOffMovement();
 			this.background.SetVelocity(200f);
 			Laser[] array = this.lasers;
 			foreach (Laser laser in array)
