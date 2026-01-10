@@ -40,7 +40,9 @@ namespace Helicopter.Core
 
 		public Rectangle CollisionRect => new Rectangle((int)this.position.X + this.collisionRect.X, (int)this.position.Y + this.collisionRect.Y, this.collisionRect.Width, this.collisionRect.Height);
 
-		public Helicopter()
+		public readonly PlayerIndex? playerIndex;
+
+		public Helicopter(PlayerIndex? playerIndex = null)
 			: base(Global.cats)
 		{
 			this.Reset();
@@ -49,6 +51,7 @@ namespace Helicopter.Core
 			this.particleEmitter = new ParticleEmitter(this.position, Vector2.Zero, 4);
 			this.particleEmitter.particleSystem.worldVelocity = new Vector2(-476f, 0f);
 			this.ChangeAnimation(0);
+			this.playerIndex = playerIndex;
 		}
 
 		public void HandleInput(InputState input, Tunnel tunnel, ScoreSystem scoreSystem, float dt)
@@ -81,7 +84,7 @@ namespace Helicopter.Core
             }
 			else if (Game1.IsDesktop)
 			{
-                if (input.IsButtonDown(Buttons.A) && !this.IsDead())
+                if (input.IsButtonDown(Buttons.A, this.playerIndex) && !this.IsDead())
                 {
                     if (!tunnel.IsOn())
                     {
@@ -109,6 +112,12 @@ namespace Helicopter.Core
 			this.rainbowTrail.Update(dt, this.position.Y - 8f);
 			this.particleEmitter.currPosition = this.position + new Vector2(-12f, 5f);
 			this.particleEmitter.Update(dt);
+
+			if (!this.IsDead() && tunnel.IsOn() && !scoreSystem.IsScoring)
+			{
+				scoreSystem.Begin();
+			}
+
 			if (this.dead)
 			{
 				this.position = new Vector2(400f, 360f);

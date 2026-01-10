@@ -76,7 +76,19 @@ namespace Helicopter.Core
 			}
 		}
 
-		public ScoreSystem()
+        public bool IsScoring
+        {
+            get
+            {
+                return this.scoring;
+            }
+            set
+            {
+                this.scoring = value;
+            }
+        }
+
+        public ScoreSystem()
 		{
 			this.scoreInfo = new ScoreInfo(0);
 		}

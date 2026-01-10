@@ -113,27 +113,43 @@ namespace Helicopter.Core
 
 		private float dy = 300f;
 
-		private Helicopter furtherstHelicopter
+		private Tuple<Helicopter, ScoreSystem> furtherstHelicopter
 		{
 			get
 			{
 				Helicopter h = helicopters[0];
-				int maxScore = this.scoreSystems[0].CurrScore;
+				ScoreSystem maxScore = this.scoreSystems[0];
 
 				for (int i = 0; i < this.helicopters.Count; i++)
 				{
-					if (this.scoreSystems[i].CurrScore > maxScore)
+					if (this.scoreSystems[i].CurrScore > maxScore.CurrScore)
 					{
 						h = helicopters[i];
-						maxScore = this.scoreSystems[i].CurrScore;
+						maxScore = this.scoreSystems[i];
 					}
 				}
-				return h;
+				return new Tuple<Helicopter, ScoreSystem>(h, maxScore);
 			}
 		}
 
+		private ScoreSystem furthestHighScore
+		{
+			get
+			{
+                ScoreSystem maxScore = this.scoreSystems[0];
 
-        private Vector2[] _heartPositions = new Vector2[16]
+                for (int i = 0; i < this.helicopters.Count; i++)
+                {
+                    if (this.scoreSystems[i].CurrScore > maxScore.scoreInfo.HighScore)
+                    {
+                        maxScore = this.scoreSystems[i];
+                    }
+                }
+                return maxScore;
+            }
+		}
+
+		private Vector2[] _heartPositions = new Vector2[16]
 		{
 			new Vector2(150f, 45f),
 			new Vector2(180f, 13f),
@@ -333,6 +349,18 @@ namespace Helicopter.Core
             Storage.SaveAchievementInfo();
         }
 
+		private bool HasPlayer(PlayerIndex pi)
+		{
+			foreach (Helicopter h in this.helicopters)
+			{
+				if (pi == h.playerIndex)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
         protected override void Update(GameTime gameTime)
 		{
 			if (this.stageSelectMenu.getCurrentLevel() == 5)
@@ -390,6 +418,15 @@ namespace Helicopter.Core
             }
 
 			Global.mountainVelocity = this.background.GetVelocity();
+			if (gameState != GameState.PLAY && this.helicopters.Count > 1)
+			{
+				for (int i = this.helicopters.Count - 1; i >= 1; i--)
+				{
+					this.helicopters.RemoveAt(i);
+					this.scoreSystems.RemoveAt(i);
+				}
+			}
+
 			switch (this.gameState)
 			{
 			case GameState.OPENING:
@@ -421,6 +458,12 @@ namespace Helicopter.Core
                         Global.PlayCatSound();
 						this.scoreSystems[0].LoadInfo();
 						this.gameState = GameState.MAIN_MENU;
+
+						if (this.helicopters[0].playerIndex == null)
+						{
+							this.helicopters.RemoveAt(0);
+							this.helicopters.Insert(0, new Helicopter(playerIndex));
+						}
                         break;
                     }
                 }
@@ -521,8 +564,25 @@ namespace Helicopter.Core
 				{
 					this.UpdateHelicopter(this.helicopters[i], num, this.scoreSystems[i]);
 				}
+
+				for (PlayerIndex pi = PlayerIndex.One; pi < PlayerIndex.Four; pi++)
+				{
+					if (pi == Global.playerIndex.Value)
+					{
+					    continue;
+					}
+					if (!HasPlayer(pi))
+					{
+						if (this.currInput.IsButtonPressed(Buttons.Start, pi))
+						{
+							this.helicopters.Add(new Helicopter(pi));
+							this.scoreSystems.Add(new ScoreSystem());
+						}
+					}
+				}
+
 				// TODO: MR: See if this collides with anything?
-                if (this.currInput.IsButtonPressed(Buttons.Start) || (pauseButtonRec.Contains((touchLocations[0].Position - touchOffset) * resolutionDifference) && currInput.IsThingTouched()))
+                if (this.currInput.IsButtonPressed(Buttons.Start, Global.playerIndex.Value) || (pauseButtonRec.Contains((touchLocations[0].Position - touchOffset) * resolutionDifference) && currInput.IsThingTouched()))
                 {
                     MediaPlayer.Pause();
                     Global.SetVibrationPause();
@@ -1140,9 +1200,9 @@ namespace Helicopter.Core
 			this.eyes.Update(dt);
 			this.hand.Update(dt);
 			this.flashManager.Update(dt);
-			this.shineManager.Update(dt, this.furtherstHelicopter.position);
-			this.fluctuationManager.Update(dt, this.furtherstHelicopter.position);
-			this.butterflyEffect.Update(dt, this.furtherstHelicopter.position);
+			this.shineManager.Update(dt, this.furtherstHelicopter.Item1.position);
+			this.fluctuationManager.Update(dt, this.furtherstHelicopter.Item1.position);
+			this.butterflyEffect.Update(dt, this.furtherstHelicopter.Item1.position);
 			this.equalizer.Update(dt);
 			this.meatToMouth.Update(dt);
 			this.explosionManager.Update(dt);
@@ -1287,7 +1347,7 @@ namespace Helicopter.Core
 			this.scoreSystems[0].Draw(spriteBatch);
 		}
 
-		private void DrawBackground(GameTime gameTime)
+        private void DrawBackground(GameTime gameTime)
 		{
 			this.background.DrawBackBack(spriteBatch);
 			this.bSpriteManager.DrawBack(spriteBatch);
