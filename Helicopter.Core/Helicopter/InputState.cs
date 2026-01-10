@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Input.Touch;
 
@@ -9,7 +10,11 @@ namespace Helicopter.Core
 
 		private GamePadState currInput;
 
-		private KeyboardState prevKeyInput;
+		// all GamePad Input States
+		private GamePadState[] allGamepadInputs = new GamePadState[4];
+		private GamePadState[] allPrevGamepadInputs = new GamePadState[4];
+
+        private KeyboardState prevKeyInput;
 
 		private KeyboardState currKeyInput;
 
@@ -17,11 +22,32 @@ namespace Helicopter.Core
 
         private TouchCollection currTouches;
 
-        public void Update()
+		private int indexFromPlayerIndex(PlayerIndex pi)
 		{
-			if (Global.playerIndex.HasValue)
+			switch (pi) {
+				case PlayerIndex.One:
+					return 0;
+                case PlayerIndex.Two:
+                    return 1;
+                case PlayerIndex.Three:
+                    return 2;
+                case PlayerIndex.Four:
+                    return 3;
+
+            }
+			return -1;
+		}
+
+		public void Update()
+		{
+			for (PlayerIndex playerIndex = PlayerIndex.One; playerIndex <= PlayerIndex.Four; playerIndex++)
 			{
-				this.currInput = GamePad.GetState(Global.playerIndex.Value);
+				allGamepadInputs[indexFromPlayerIndex(playerIndex)] = GamePad.GetState(playerIndex);
+			}
+
+            if (Global.playerIndex.HasValue)
+			{
+				this.currInput = allGamepadInputs[indexFromPlayerIndex(Global.playerIndex.Value)];
 			}
 			this.currKeyInput = Keyboard.GetState();
             this.currTouches = TouchPanel.GetState();
@@ -29,6 +55,11 @@ namespace Helicopter.Core
 
 		public void EndUpdate()
 		{
+			for (int i = 0; i < allGamepadInputs.Length; i++)
+			{
+				this.allPrevGamepadInputs[i] = allGamepadInputs[i];
+			}
+
 			this.prevInput = this.currInput;
 			this.prevKeyInput = this.currKeyInput;
             this.prevTouches = this.currTouches;
@@ -41,9 +72,21 @@ namespace Helicopter.Core
             return flag || flag2;
         }
 
-        public bool IsButtonPressed(Buttons button)
+        public bool IsButtonPressed(Buttons button, PlayerIndex? playerIndex = null)
 		{
-			bool flag = this.currInput.IsButtonDown(button) && this.prevInput.IsButtonUp(button);
+			GamePadState state = this.currInput;
+			if (playerIndex.HasValue)
+			{
+				state = allGamepadInputs[indexFromPlayerIndex(playerIndex.Value)];
+			}
+
+            GamePadState prevState = this.prevInput;
+            if (playerIndex.HasValue)
+            {
+                prevState = allPrevGamepadInputs[indexFromPlayerIndex(playerIndex.Value)];
+            }
+
+            bool flag = state.IsButtonDown(button) && prevState.IsButtonUp(button);
 			bool flag2 = false;
 			switch (button)
 			{
@@ -54,19 +97,19 @@ namespace Helicopter.Core
 				flag2 = this.currKeyInput.IsKeyDown(Keys.B) && this.prevKeyInput.IsKeyUp(Keys.B);
 				break;
 			case Buttons.DPadLeft:
-				flag = flag || (this.currInput.ThumbSticks.Left.X < -0.5f && this.prevInput.ThumbSticks.Left.X >= -0.5f);
+				flag = flag || (state.ThumbSticks.Left.X < -0.5f && prevState.ThumbSticks.Left.X >= -0.5f);
 				flag2 = this.currKeyInput.IsKeyDown(Keys.Left) && this.prevKeyInput.IsKeyUp(Keys.Left);
 				break;
 			case Buttons.DPadRight:
-				flag = flag || (this.currInput.ThumbSticks.Left.X > 0.5f && this.prevInput.ThumbSticks.Left.X <= 0.5f);
+				flag = flag || (state.ThumbSticks.Left.X > 0.5f && prevState.ThumbSticks.Left.X <= 0.5f);
 				flag2 = this.currKeyInput.IsKeyDown(Keys.Right) && this.prevKeyInput.IsKeyUp(Keys.Right);
 				break;
 			case Buttons.DPadUp:
-				flag = flag || (this.currInput.ThumbSticks.Left.Y > 0.5f && this.prevInput.ThumbSticks.Left.Y <= 0.5f);
+				flag = flag || (state.ThumbSticks.Left.Y > 0.5f && prevState.ThumbSticks.Left.Y <= 0.5f);
 				flag2 = this.currKeyInput.IsKeyDown(Keys.Up) && this.prevKeyInput.IsKeyUp(Keys.Up);
 				break;
 			case Buttons.DPadDown:
-				flag = flag || (this.currInput.ThumbSticks.Left.Y < -0.5f && this.prevInput.ThumbSticks.Left.Y >= -0.5f);
+				flag = flag || (state.ThumbSticks.Left.Y < -0.5f && prevState.ThumbSticks.Left.Y >= -0.5f);
 				flag2 = this.currKeyInput.IsKeyDown(Keys.Down) && this.prevKeyInput.IsKeyUp(Keys.Down);
 				break;
 			case Buttons.Start:
@@ -79,9 +122,14 @@ namespace Helicopter.Core
 			return flag || flag2;
 		}
 
-		public bool IsButtonUp(Buttons button)
-		{
-			bool flag = this.currInput.IsButtonUp(button);
+		public bool IsButtonUp(Buttons button, PlayerIndex? playerIndex = null)
+        {
+            GamePadState state = this.currInput;
+            if (playerIndex.HasValue)
+            {
+                state = allGamepadInputs[indexFromPlayerIndex(playerIndex.Value)];
+            }
+            bool flag = state.IsButtonUp(button);
 			bool flag2 = false;
 			switch (button)
 			{
@@ -113,9 +161,14 @@ namespace Helicopter.Core
 			return flag || flag2;
 		}
 
-		public bool IsButtonDown(Buttons button)
-		{
-			bool flag = this.currInput.IsButtonDown(button);
+		public bool IsButtonDown(Buttons button, PlayerIndex? playerIndex = null)
+        {
+            GamePadState state = this.currInput;
+            if (playerIndex.HasValue)
+            {
+                state = allGamepadInputs[indexFromPlayerIndex(playerIndex.Value)];
+            }
+            bool flag = state.IsButtonDown(button);
 			bool flag2 = false;
 			switch (button)
 			{

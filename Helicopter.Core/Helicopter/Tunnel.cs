@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -19,11 +20,11 @@ namespace Helicopter.Core
 
 		public float velocity = 476f; //speed of the tunnel
 
-        private Vector2[] vertices; //tunnel points for top line, 40 at once
+		private Vector2[] vertices; //tunnel points for top line, 40 at once
 
 		private Vector2[] vertices2; //symbol positions, 3 symbols at once
 
-        private int[] animFrames;
+		private int[] animFrames;
 
 		private int animOffset;
 
@@ -43,7 +44,7 @@ namespace Helicopter.Core
 
 		private int width; //width between tunnel points, usually 32
 
-        private int width2; //width between symbol points, usually 100
+		private int width2; //width between symbol points, usually 100
 
 		private int lineWidth = 3;
 
@@ -53,13 +54,13 @@ namespace Helicopter.Core
 
 		private float a; //amplitude of sine wave
 
-        private float b; //frequency of sine wave
+		private float b; //frequency of sine wave
 
-        private float c; //period of sine wave
+		private float c; //period of sine wave
 
-        private float d; //vertical shift of sine wave
+		private float d; //vertical shift of sine wave
 
-        private float x;
+		private float x;
 
 		private float maxSlope = 2f;
 
@@ -335,27 +336,39 @@ namespace Helicopter.Core
 			};
 		}
 
-		public void Update(float dt, Helicopter helicopter, ScoreSystem scoreSystem, int stageIndex, int catIndex)
+		public void Update(float dt, List<Helicopter> helicopters, List<ScoreSystem> scoreSystems, int stageIndex, int catIndex)
 		{
+			bool allDead = true;
+			for (int i = 0; i < helicopters.Count; i++)
+			{
+				if (!helicopters[i].IsDead())
+				{
+					allDead = false;
+				}
+			}
+
 			this.rainbowOffset += 1280 * 2 * dt;
 			if (this.rainbowOffset > 1280)
 			{
 				this.rainbowOffset -= 1280;
-            }
+			}
 			this.t2 += dt;
 			this.animTimer += dt;
-            if (this.animTimer > this.animTime) //if animTimer > 1/24
+			if (this.animTimer > this.animTime) //if animTimer > 1/24
 			{
 				this.animTimer = 0f;
 				this.animOffset = (this.animOffset + 1) % 18; //increment by 1, clamp to under 18
 			}
-			if (!this.IsOn() && !helicopter.IsDead())
+			if (!this.IsOn() && !allDead)
 			{
 				this.Reset(40, 3);
 			}
 			if (this.IsOn())
 			{
-				this.Collides(helicopter, scoreSystem, stageIndex, catIndex);
+				for (int i = 0; i < helicopters.Count; i++)
+				{
+					this.Collides(helicopters[i], scoreSystems[i], stageIndex, catIndex);
+				}
 				this.t += dt;
 				if (this.t > 0.5f)
 				{
@@ -369,77 +382,77 @@ namespace Helicopter.Core
 			}
 			switch (this.effect)
 			{
-			case TunnelEffect.Normal:
-				Global.tunnelColor = this.normalColor;
-				this.isNyanRainbow = false;
-				break;
-			case TunnelEffect.BW:
-				this.isNyanRainbow = false;
-				if (this.t2 > Global.BPM) //swap between two colors according to bpm
-				{
-					if (Global.tunnelColor == this.WColor)
+				case TunnelEffect.Normal:
+					Global.tunnelColor = this.normalColor;
+					this.isNyanRainbow = false;
+					break;
+				case TunnelEffect.BW:
+					this.isNyanRainbow = false;
+					if (this.t2 > Global.BPM) //swap between two colors according to bpm
 					{
-						Global.tunnelColor = this.BColor;
+						if (Global.tunnelColor == this.WColor)
+						{
+							Global.tunnelColor = this.BColor;
+						}
+						else
+						{
+							Global.tunnelColor = this.WColor;
+						}
+						this.t2 = 0f;
 					}
-					else
+					break;
+				case TunnelEffect.BWDouble:
+					this.isNyanRainbow = false;
+					if (this.t2 > Global.BPM / 2f) //swap between two colors 2x faster
 					{
-						Global.tunnelColor = this.WColor;
+						if (Global.tunnelColor == this.WColor)
+						{
+							Global.tunnelColor = this.BColor;
+						}
+						else
+						{
+							Global.tunnelColor = this.WColor;
+						}
+						this.t2 = 0f;
 					}
-					this.t2 = 0f;
-				}
-				break;
-			case TunnelEffect.BWDouble:
-                this.isNyanRainbow = false;
-                if (this.t2 > Global.BPM / 2f) //swap between two colors 2x faster
-				{
-					if (Global.tunnelColor == this.WColor)
+					break;
+				case TunnelEffect.BWQuad:
+					this.isNyanRainbow = false;
+					if (this.t2 > Global.BPM / 4f) //swap between two colors 4x faster
 					{
-						Global.tunnelColor = this.BColor;
+						if (Global.tunnelColor == this.WColor)
+						{
+							Global.tunnelColor = this.BColor;
+						}
+						else
+						{
+							Global.tunnelColor = this.WColor;
+						}
+						this.t2 = 0f;
 					}
-					else
+					break;
+				case TunnelEffect.Rainbow: //rainbow
+					this.colorIndex = (this.colorIndex + 1) % 6;
+					this.isNyanRainbow = false;
+					Global.tunnelColor = Global.rainbowColors[this.colorIndex];
+					break;
+				case TunnelEffect.RainbowPunctuated: //rainbow according to bpm
+					this.isNyanRainbow = false;
+					if (this.t2 > Global.BPM)
 					{
-						Global.tunnelColor = this.WColor;
+						this.colorIndex = (this.colorIndex + 3) % 8;
+						Global.tunnelColor = Global.rainbowColors8[this.colorIndex];
+						this.t2 = 0f;
 					}
-					this.t2 = 0f;
-				}
-				break;
-			case TunnelEffect.BWQuad:
-				this.isNyanRainbow = false;
-				if (this.t2 > Global.BPM / 4f) //swap between two colors 4x faster
-				{
-					if (Global.tunnelColor == this.WColor)
+					break;
+				case TunnelEffect.Disappear: //flicker according to bpm
+					if (this.t2 > Global.BPM)
 					{
-						Global.tunnelColor = this.BColor;
+						this.visible_ = !this.visible_;
+						this.t2 = 0f;
 					}
-					else
-					{
-						Global.tunnelColor = this.WColor;
-					}
-					this.t2 = 0f;
-				}
-				break;
-			case TunnelEffect.Rainbow: //rainbow
-				this.colorIndex = (this.colorIndex + 1) % 6;
-                this.isNyanRainbow = false;
-                Global.tunnelColor = Global.rainbowColors[this.colorIndex];
-				break;
-			case TunnelEffect.RainbowPunctuated: //rainbow according to bpm
-                this.isNyanRainbow = false;
-                if (this.t2 > Global.BPM)
-				{
-					this.colorIndex = (this.colorIndex + 3) % 8;
-					Global.tunnelColor = Global.rainbowColors8[this.colorIndex];
-					this.t2 = 0f;
-				}
-				break;
-			case TunnelEffect.Disappear: //flicker according to bpm
-				if (this.t2 > Global.BPM)
-				{
-					this.visible_ = !this.visible_;
-					this.t2 = 0f;
-				}
-				break;
-			case TunnelEffect.Nyan:
+					break;
+				case TunnelEffect.Nyan:
 					/*colorHue_ += colorRate_ * dt;
 					if (colorHue_ < 0f)
 					{
@@ -453,8 +466,8 @@ namespace Helicopter.Core
 					}
 					Global.tunnelColor = Camera.GetColor(colorHue_ % 360f);*/
 					this.isNyanRainbow = true;
-                break;
-            }
+					break;
+			}
 			this.tunnelEffects_.UpdateTunnel(dt, this.vertices, this.width, this.height, this.velocity);
 			this.tunnelEffects_.UpdateSymbols(dt, this.vertices2, this.symbolLineInfo[this.symbolIndexes[0]], this.symbolLineInfo[this.symbolIndexes[1]], this.symbolLineInfo[this.symbolIndexes[2]], this.velocity);
 		}
@@ -480,8 +493,8 @@ namespace Helicopter.Core
 				this.vertices[this.firstIndex].X = this.vertices[this.lastIndex].X + (float)this.width; //wrap around
 				this.vertices[this.firstIndex].Y = this.GenerateHeight(this.vertices[this.lastIndex].Y, (float)(648 - this.height) - this.vertices[this.lastIndex].Y); //generate height of vertice
 				this.lastIndex = this.firstIndex; //lastIndex is the index of the last vertex, which is the first vertex that was shifted off screen
-                this.firstIndex = (this.firstIndex + 1) % this.vertices.Length; //increment firstIndex, wrap around if needed
-            }
+				this.firstIndex = (this.firstIndex + 1) % this.vertices.Length; //increment firstIndex, wrap around if needed
+			}
 		}
 
 		private float GenerateHeight(float dH1, float dH2) //dH2 is usually smaller than dH1
@@ -492,13 +505,13 @@ namespace Helicopter.Core
 				this.x = 0f;
 				this.d = dH1; //where d is vertical shift
 				this.c = Global.Random.Next(3, 640 / this.width) * this.width; //width usually 32, random(3,20)*32 = 96~640
-                this.b = (float)Math.PI / this.c; //Assuming 96~640, then 0.004908~0.032724
-                float num = 0f - dH1 + 72f; //usually negative
+				this.b = (float)Math.PI / this.c; //Assuming 96~640, then 0.004908~0.032724
+				float num = 0f - dH1 + 72f; //usually negative
 				this.a = Global.RandomBetween((num > (0f - this.maxSlope) / this.b) ? num : ((0f - this.maxSlope) / this.b), (dH2 < this.maxSlope / this.b) ? dH2 : (this.maxSlope / this.b)); // randomize amplitude of sine wave
-				//if (num > -2) then num else -2/b, if (dH2 < 2/b) then dH2 else 2/b
-            }
-            return this.d + this.a * ((float)Math.Cos((double)(this.b * this.x) + Math.PI) + 1f) / 2f; // sine wave formula
-        }
+																																															   //if (num > -2) then num else -2/b, if (dH2 < 2/b) then dH2 else 2/b
+			}
+			return this.d + this.a * ((float)Math.Cos((double)(this.b * this.x) + Math.PI) + 1f) / 2f; // sine wave formula
+		}
 
 		private float GenerateBlock(float dH1) //dH1 defaults to 72 but can go higher up to like 300
 		{
@@ -540,7 +553,7 @@ namespace Helicopter.Core
 			{
 				ref Vector2 reference2 = ref this.vertices2[j];
 				reference2 = new Vector2(1280 + j * 500, this.GenerateBlock(72f)); //1280+(0/500/1000), 72~472
-            }
+			}
 			this.velocity = 0f;
 			this.a = 0f;
 			this.b = 0f;
